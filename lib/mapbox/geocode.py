@@ -226,8 +226,10 @@ def fetch_mapbox_reverse_geocode_result(latitude, longitude):
         'access_token': access_token,
     }
 
+    # A lookup failure is a missing result, not a second exception.
+    result = None
     try:
-        response = requests.get(url, params=params)
+        response = requests.get(url, params=params, timeout=5)
         response.raise_for_status()
 
         extra_data['response_data'] = response.text
@@ -286,10 +288,13 @@ def reverse_geocode_with_context(latitude, longitude):
     """
     geocode_result = fetch_mapbox_reverse_geocode_result(latitude, longitude)
     data = {}
-    data['place_name'] = geocode_result['place_name']
+    if not geocode_result:
+        return data
 
-    # Traverse through context and extract fields
-    for field in geocode_result['context']:
+    data['place_name'] = geocode_result.get('place_name')
+
+    # Some valid features do not include a context hierarchy.
+    for field in geocode_result.get('context', []):
         key = field['id'].split('.')[0]
         value = field['text']
         data[key] = value
